@@ -51,18 +51,11 @@ export function isIgnored(relative) {
 
 /**
  * Deny a PreToolUse call. Exit code 2 blocks it and feeds stderr back to
- * Claude; the JSON on stdout carries the structured decision.
+ * Claude. That is the whole mechanism: the hooks docs say to pick either exit
+ * 2 or JSON on stdout, not both, and exit 2 is the more robust of the two.
+ * `event` is kept so call sites read the same either way.
  */
 export function deny(event, reason) {
-  process.stdout.write(
-    JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: event,
-        permissionDecision: "deny",
-        permissionDecisionReason: reason,
-      },
-    }),
-  );
   process.stderr.write(`${reason}\n`);
   process.exit(2);
 }
