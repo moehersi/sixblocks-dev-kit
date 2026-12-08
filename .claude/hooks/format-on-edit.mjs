@@ -5,8 +5,9 @@
  * judgement call, so it should never cost anyone a review comment.
  *
  * Fails open on formatting problems — a malformed file must not stop the
- * session — but reports loudly if Prettier itself could not be run, because a
- * hook that quietly does nothing is worse than no hook at all.
+ * session. If Prettier itself could not be run, the reason goes to stderr, but
+ * stderr at exit 0 only shows in debug output (`claude --debug`), so in a
+ * normal session a missing Prettier is silent. Check it once after installing.
  */
 
 import {

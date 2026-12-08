@@ -1,7 +1,7 @@
 # sixblocks-dev-kit
 
 A small, opinionated `.claude/` kit: one agent, three skills, one command, and
-six hooks. MIT licensed. Drop it into any project.
+five hooks (plus the helper they share). MIT licensed. Drop it into any project.
 
 These are not demo files. They are the actual tooling that shipped
 [The Six Blocks](https://sixblocks.vercel.app) — **197 lessons, 412 static
@@ -25,12 +25,31 @@ you care about. That applies to this repo exactly as much as to any other.
 
 ```
 cp -r .claude /path/to/your-project/
-cd /path/to/your-project/.claude
-cp settings.json.example settings.json
 ```
 
-Then open `settings.json` and delete any hook you do not want. Claude Code
-picks the rest up automatically — no build step.
+**Do not overwrite an existing `.claude/settings.json`** — it may hold your
+permissions and other hooks. If you have none, copy the example over and delete
+any hook you do not want:
+
+```
+cp .claude/settings.json.example .claude/settings.json
+```
+
+If you already have one, merge the `hooks` entries by hand. One entry looks
+like this:
+
+```json
+{
+  "matcher": "Bash",
+  "hooks": [
+    { "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/block-dangerous.mjs"], "timeout": 10 }
+  ]
+}
+```
+
+The path goes through `${CLAUDE_PROJECT_DIR}` so it still resolves after Claude
+`cd`s into a subfolder. Claude Code picks the hooks up automatically — no build
+step.
 
 ## What's in it
 
@@ -60,25 +79,34 @@ picks the rest up automatically — no build step.
 |---|---|---|---|
 | `hooks/_input.mjs` | (shared helper) | Every hook below imports this. **Required.** | — |
 | `hooks/block-dangerous.mjs` | PreToolUse (Bash) | Blocks a narrow set of irreversible commands. A safety net against accidents, not a security boundary. | none |
-| `hooks/no-secrets.mjs` | PreToolUse (Edit\|Write) | Refuses to write a real-looking API key, token, or private key to disk. Placeholders pass. | none |
+| `hooks/no-secrets.mjs` | PreToolUse (Edit\|Write) | Refuses to write a real-looking API key, token, service-role JWT, or private key to disk. Placeholders and public keys (Stripe `pk_live_`, Supabase anon) pass. Only sees Edit/Write content — see Known limitations. | none |
 | `hooks/format-on-edit.mjs` | PostToolUse (Edit\|Write) | Runs Prettier on any file just written. | **Prettier installed locally** — otherwise it silently no-ops (fails open by design). |
-| `hooks/typecheck-on-edit.mjs` | PostToolUse (Edit\|Write, `.ts`/`.tsx`) | Runs project-wide `tsc --noEmit` after a TypeScript edit and reports errors immediately. | **TypeScript installed locally** + a working `tsconfig.json` — same silent no-op otherwise. |
-| `hooks/notify-done.mjs` | Stop | Terminal bell and one line when a long run finishes. Set `LABEL` to your project name. | none |
+| `hooks/typecheck-on-edit.mjs` | PostToolUse (Edit\|Write, `.ts`/`.tsx`) | Runs project-wide `tsc --noEmit` after a TypeScript edit and reports only the errors in the file just edited, so errors elsewhere in the project do not nag after every edit. | **TypeScript installed locally** + a working `tsconfig.json` — same silent no-op otherwise. |
+| `hooks/notify-done.mjs` | Stop | Terminal bell and one line when a long run finishes, sent as hook JSON (`terminalSequence`) because Claude Code captures raw stdout/stderr. Set `LABEL` to your project name. Checked against the hooks docs but not yet confirmed in a live session — try it once. Built-in alternative with no hook: `"preferredNotifChannel": "terminal_bell"` in your settings. | none |
 
 ## block-dangerous: what it actually blocks
 
-Run `node test-block-dangerous.mjs` to check this table yourself against the
-real patterns. Current result — 16/16:
+Run `node test-hooks.mjs` to check it yourself. It spawns the real hook scripts
+with the JSON Claude Code would send and checks the exit code (2 = block), so
+what passes is what runs. It covers `block-dangerous` (62 cases),
+`no-secrets` (12) and `notify-done` (1). Current result, excerpt:
 
 ```
-ALLOW  rm -f /tmp/scratch.txt              ALLOW  git checkout -- .gitignore
-ALLOW  rm -rf /var/log/app                 ALLOW  git checkout -- src/app.ts
-ALLOW  rm -rf node_modules                 BLOCK  git checkout -- .
-BLOCK  rm -rf /                            BLOCK  git push --force
-BLOCK  rm -rf ~                            ALLOW  git push --force-with-lease
-BLOCK  rm -rf *                            BLOCK  git reset --hard
-BLOCK  rm -rf .                            BLOCK  git clean -fd
-ALLOW  npm run build                       BLOCK  git branch -D main
+  ok  BLOCK  | rm -rf ~/*                                   | everything under home
+  ok  ALLOW  | rm -f /tmp/scratch.txt                       | named absolute file (was a false positive)
+  ok  ALLOW  | rm -rf ~/projects/old                        | named path under home
+  ok  BLOCK  | git checkout -- . && npm test                | chained
+  ok  ALLOW  | git checkout -- .gitignore                   | dotfile (was a false positive)
+  ok  ALLOW  | git restore --staged .                       | only unstages
+  ok  BLOCK  | git push origin +main                        | +refspec force
+  ok  ALLOW  | git clean --dry-run -fd                      | dry run, long flag
+  ok  ALLOW  | find . -name "*.pyc" -delete                 | filtered find is normal usage
+  ok  BLOCK  | Remove-Item -Force -Recurse *                | flags swapped, wildcard
+  ok  BLOCK  | /proj/src/app.ts (no-secrets)                | real key next to the word 'example'
+  ok  ALLOW  | /proj/src/app.ts (no-secrets)                | Supabase anon JWT is public
+  ok  JSON   | notify-done                                  | stdout is JSON with terminalSequence
+
+ALL 75 CASES PASS
 ```
 
 The two "was a false positive" rows are why the table exists: an earlier
@@ -97,8 +125,14 @@ shell parsing; a half-parser would be worse than the honest limitation, so it
 is documented rather than papered over. It is consistent with what the hook
 says about itself: a safety net for accidents, not a security boundary.
 
+**`no-secrets.mjs` only sees what Edit and Write put on disk.** A key written
+through Bash (`echo KEY > file`) is not caught. It also judges the matched key
+itself, not the text around it, so a placeholder has to look like one
+(`REPLACE`, `example`, `xxxx`, ...).
+
 **The `format-on-edit` and `typecheck-on-edit` hooks fail open.** If the tool
-is not installed they do nothing, quietly. That is intentional — a hook that
+is not installed they do nothing, quietly — the reason goes to stderr, which
+only shows in debug output (`claude --debug`). That is intentional — a hook that
 breaks the session because a dependency is missing is worse than one that
 skips — but it means "installed and working" is not something you can assume.
 Check it once.
@@ -111,7 +145,7 @@ not here because they are **useless outside that repo** — they encode one
 project's content template and folder layout — not because they are secret.
 Shipping them would make this kit bigger and worse.
 
-The same logic is why this repo is 11 files instead of 200.
+The same logic is why this repo is 15 files instead of 200.
 
 ## License
 

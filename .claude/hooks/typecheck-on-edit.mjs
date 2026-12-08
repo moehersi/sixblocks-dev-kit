@@ -5,7 +5,10 @@
  * end of the phase when working out which edit caused them is expensive.
  *
  * The whole project is checked, not the single file: tsc has no single-file
- * mode that respects the project's config and path aliases.
+ * mode that respects the project's config and path aliases. But only errors
+ * in the file that was just edited are reported. A project with type errors
+ * elsewhere would otherwise nag after every edit, and Claude would start
+ * "fixing" files it was never asked to touch.
  */
 
 import {
@@ -40,9 +43,15 @@ if (!result.ok) {
 
 if (result.status === 0) allow();
 
+// tsc prints `path/to/file.ts(12,5): error TS2322: ...`, relative to the
+// directory it ran in (the project root). Normalize slashes and compare.
 const errors = result.output
-  .split("\n")
-  .filter((line) => line.includes("error TS"))
+  .split(/\r?\n/)
+  .filter(
+    (line) =>
+      line.includes("error TS") &&
+      line.replaceAll("\\", "/").startsWith(`${relative}(`),
+  )
   .slice(0, 20);
 
 if (errors.length === 0) allow();

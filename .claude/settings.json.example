@@ -1,17 +1,17 @@
 {
-  "_comment": "Rename to settings.json. Hooks run automatically on matching tool calls — read each script before enabling it. Delete any hook block you do not want.",
+  "_comment": "Rename to settings.json. Hooks run automatically on matching tool calls — read each script before enabling it. Delete any hook block you do not want. Paths use ${CLAUDE_PROJECT_DIR} so they still resolve after Claude cd's into a subfolder.",
   "hooks": {
     "PreToolUse": [
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "node .claude/hooks/block-dangerous.mjs" }
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/block-dangerous.mjs"], "timeout": 10 }
         ]
       },
       {
         "matcher": "Edit|Write",
         "hooks": [
-          { "type": "command", "command": "node .claude/hooks/no-secrets.mjs" }
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/no-secrets.mjs"], "timeout": 10 }
         ]
       }
     ],
@@ -19,15 +19,15 @@
       {
         "matcher": "Edit|Write",
         "hooks": [
-          { "type": "command", "command": "node .claude/hooks/format-on-edit.mjs" },
-          { "type": "command", "command": "node .claude/hooks/typecheck-on-edit.mjs" }
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/format-on-edit.mjs"], "timeout": 30 },
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/typecheck-on-edit.mjs"], "timeout": 120 }
         ]
       }
     ],
     "Stop": [
       {
         "hooks": [
-          { "type": "command", "command": "node .claude/hooks/notify-done.mjs" }
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/notify-done.mjs"], "timeout": 10 }
         ]
       }
     ]

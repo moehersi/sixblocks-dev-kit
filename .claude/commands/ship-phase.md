@@ -3,7 +3,7 @@ description: Run the full verification loop, then commit
 argument-hint: <what you are closing out>   e.g. auth refactor
 ---
 
-Close out **$1**.
+Close out **$ARGUMENTS**.
 
 **Verify first. Show the output of every command — never assert that a check
 passed.**
