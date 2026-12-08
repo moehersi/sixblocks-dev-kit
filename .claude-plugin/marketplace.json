@@ -1,0 +1,17 @@
+{
+  "name": "sixblocks",
+  "owner": {
+    "name": "Mohamed Ahmed"
+  },
+  "metadata": {
+    "description": "Claude Code guardrail hooks, a review agent, a verify-then-commit command, and three skills, extracted from a real project."
+  },
+  "plugins": [
+    {
+      "name": "sixblocks-dev-kit",
+      "source": "./",
+      "description": "Five guardrail hooks, a UI review agent, a verify-then-commit command, and three writing and verification skills.",
+      "version": "1.0.0"
+    }
+  ]
+}

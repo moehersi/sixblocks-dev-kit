@@ -1,5 +1,5 @@
 {
-  "_comment": "Rename to settings.json. Hooks run automatically on matching tool calls — read each script before enabling it. Delete any hook block you do not want. Paths use ${CLAUDE_PROJECT_DIR} so they still resolve after Claude cd's into a subfolder.",
+  "_comment": "install.mjs merges the hooks below into your project's .claude/settings.json and drops this line. To do it by hand, copy the hook scripts to .claude/hooks/ and merge these entries into your settings; do not replace a settings file that already exists. Hooks run automatically on matching tool calls, so read each script before enabling it. Paths use ${CLAUDE_PROJECT_DIR} so they still resolve after Claude cd's into a subfolder.",
   "hooks": {
     "PreToolUse": [
       {

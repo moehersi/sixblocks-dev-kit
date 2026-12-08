@@ -1,7 +1,8 @@
 # sixblocks-dev-kit
 
-A small, opinionated `.claude/` kit: one agent, three skills, one command, and
-five hooks (plus the helper they share). MIT licensed. Drop it into any project.
+A small, opinionated Claude Code kit: one agent, three skills, one command, and
+five hooks (plus the helper they share). MIT licensed. Install it as a plugin,
+with one script, or through Agensi.
 
 These are not demo files. They are the actual tooling that shipped
 [The Six Blocks](https://sixblocks.vercel.app) — **197 lessons, 412 static
@@ -17,26 +18,42 @@ comments.
 
 ## ⚠️ Read before you install
 
-Everything in `.claude/hooks/` runs **automatically** on matching tool calls —
+Everything in `hooks/` runs **automatically** on matching tool calls —
 no per-run confirmation. Read a hook's source before adding it to a project
 you care about. That applies to this repo exactly as much as to any other.
 
 ## Install
 
-```
-cp -r .claude /path/to/your-project/
-```
+Pick one. All three install the same files.
 
-**Do not overwrite an existing `.claude/settings.json`** — it may hold your
-permissions and other hooks. If you have none, copy the example over and delete
-any hook you do not want:
+### 1. Claude Code plugin
 
 ```
-cp .claude/settings.json.example .claude/settings.json
+/plugin marketplace add moehersi/sixblocks-dev-kit
+/plugin install sixblocks-dev-kit@sixblocks
 ```
 
-If you already have one, merge the `hooks` entries by hand. One entry looks
-like this:
+The hooks load from the plugin, so nothing is copied into your project. Start a
+new session afterwards.
+
+### 2. `install.mjs`
+
+```
+node install.mjs /path/to/your-project --dry-run   # print the plan, write nothing
+node install.mjs /path/to/your-project
+```
+
+It copies the hooks, agent, command and skills into the project's `.claude/`
+and merges the hooks into `.claude/settings.json`. It never overwrites a file:
+one that already exists is skipped and listed, because you may have edited it.
+If a settings file exists it is copied to `settings.json.bak-<timestamp>`
+first, and the copy is checked before anything is written. Your permissions and
+other hooks are left alone, and a hook that is already there is not added
+again, so running it twice changes nothing. If the settings file is not valid
+JSON it stops without writing. Needs Node 18+.
+
+The paths it writes go through `${CLAUDE_PROJECT_DIR}`, so they still resolve
+after Claude `cd`s into a subfolder. One entry looks like this:
 
 ```json
 {
@@ -47,9 +64,20 @@ like this:
 }
 ```
 
-The path goes through `${CLAUDE_PROJECT_DIR}` so it still resolves after Claude
-`cd`s into a subfolder. Claude Code picks the hooks up automatically — no build
-step.
+### 3. Agensi or skills.sh
+
+The `SKILL.md` at the repo root is an installer skill. It tells the agent to
+show you each hook and get a yes before installing, then uses route 1 or 2. It
+works with `npx skills add moehersi/sixblocks-dev-kit` too.
+
+To build the Agensi zip:
+
+```
+git archive --format=zip -o sixblocks-dev-kit.zip HEAD
+```
+
+`SKILL.md` lands at the zip root, and `.github/` is left out
+(`.gitattributes`). It only contains committed files.
 
 ## What's in it
 
@@ -89,7 +117,8 @@ step.
 Run `node test-hooks.mjs` to check it yourself. It spawns the real hook scripts
 with the JSON Claude Code would send and checks the exit code (2 = block), so
 what passes is what runs. It covers `block-dangerous` (62 cases),
-`no-secrets` (12) and `notify-done` (1). Current result, excerpt:
+`no-secrets` (12), `notify-done` (1), `install.mjs` (12, in throwaway temp
+directories) and the plugin manifests (4). Current result, excerpt:
 
 ```
   ok  BLOCK  | rm -rf ~/*                                   | everything under home
@@ -105,8 +134,12 @@ what passes is what runs. It covers `block-dangerous` (62 cases),
   ok  BLOCK  | /proj/src/app.ts (no-secrets)                | real key next to the word 'example'
   ok  ALLOW  | /proj/src/app.ts (no-secrets)                | Supabase anon JWT is public
   ok  JSON   | notify-done                                  | stdout is JSON with terminalSequence
+  ok  INST   | second run changes nothing                   | settings identical, one backup
+  ok  INST   | backup equals the original                   | byte for byte
+  ok  INST   | invalid settings.json                        | non-zero exit, nothing written
+  ok  JSON   | hooks/hooks.json scripts                     | every referenced script exists
 
-ALL 75 CASES PASS
+ALL 91 CASES PASS
 ```
 
 The two "was a false positive" rows are why the table exists: an earlier
@@ -145,7 +178,8 @@ not here because they are **useless outside that repo** — they encode one
 project's content template and folder layout — not because they are secret.
 Shipping them would make this kit bigger and worse.
 
-The same logic is why this repo is 15 files instead of 200.
+The same logic is why the kit itself is 12 files instead of 200. The rest of
+the repo is the README, license, changelog, installer, tests, and packaging.
 
 ## License
 
