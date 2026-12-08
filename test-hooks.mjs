@@ -9,12 +9,19 @@
  * contiguous key-shaped string — otherwise a secret scanner (including the
  * no-secrets hook, watching the write that created this file) would refuse it.
  * Same reason the old dangerous-command test built its literals from parts.
+ *
+ * The second half tests install.mjs against throwaway directories under the
+ * OS temp dir, and checks that the plugin manifests parse and point at files
+ * that exist.
  */
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const hook = (name) =>
-  fileURLToPath(new URL(`./.claude/hooks/${name}.mjs`, import.meta.url));
+const root = path.dirname(fileURLToPath(import.meta.url));
+const hook = (name) => path.join(root, "hooks", `${name}.mjs`);
 
 const run = (name, payload) =>
   spawnSync(process.execPath, [hook(name)], {
@@ -126,7 +133,9 @@ const cases = [
 ];
 
 let failed = 0;
+let count = 0;
 const report = (ok, got, label, note) => {
+  count += 1;
   if (!ok) failed += 1;
   console.log(ok ? "  ok " : " FAIL", got.padEnd(6), "|", label.padEnd(44), "|", note);
 };
@@ -151,6 +160,97 @@ report(
   "stdout is JSON with terminalSequence",
 );
 
-const total = cases.length + 1;
-console.log(failed === 0 ? `\nALL ${total} CASES PASS` : `\n${failed} of ${total} FAILED`);
+
+// --- install.mjs -------------------------------------------------------------
+const check = (label, ok, note) => report(ok, "INST", label, note);
+const install = (...args) =>
+  spawnSync(process.execPath, [path.join(root, "install.mjs"), ...args], { encoding: "utf8" });
+const temps = [];
+const temp = () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sixblocks-kit-"));
+  temps.push(dir);
+  return dir;
+};
+const HOOKS = ["block-dangerous", "no-secrets", "format-on-edit", "typecheck-on-edit", "notify-done"];
+
+try {
+  // A project that already has settings: unrelated permissions and an unrelated hook.
+  const project = temp();
+  const settingsFile = path.join(project, ".claude", "settings.json");
+  const seed = {
+    permissions: { allow: ["Bash(npm test)"], deny: ["Read(./.env)"] },
+    hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "echo mine" }] }] },
+  };
+  const seedText = JSON.stringify(seed, null, 4);
+  fs.mkdirSync(path.dirname(settingsFile));
+  fs.writeFileSync(settingsFile, seedText);
+
+  const first = install(project);
+  const afterFirst = fs.readFileSync(settingsFile, "utf8");
+  const second = install(project);
+  const merged = JSON.parse(fs.readFileSync(settingsFile, "utf8"));
+  const hooksText = JSON.stringify(merged.hooks);
+  const backups = fs.readdirSync(path.dirname(settingsFile)).filter((f) => f.startsWith("settings.json.bak-"));
+
+  check("install, existing settings", first.status === 0 && second.status === 0, "exit 0, twice");
+  check("hook scripts copied", ["_input", ...HOOKS].every((n) => fs.existsSync(path.join(project, ".claude", "hooks", `${n}.mjs`))), "6 files in .claude/hooks");
+  check("agent, command, skills copied", ["agents/site-reviewer.md", "commands/ship-phase.md", "skills/cc-fact-check/SKILL.md"].every((f) => fs.existsSync(path.join(project, ".claude", f))), "under .claude/");
+  check("unrelated settings survive", JSON.stringify(merged.permissions) === JSON.stringify(seed.permissions) && JSON.stringify(merged.hooks.PreToolUse[0]) === JSON.stringify(seed.hooks.PreToolUse[0]), "permissions and the other hook");
+  check("each hook present exactly once", HOOKS.every((n) => hooksText.split(`${n}.mjs`).length === 2), "after two runs");
+  check("second run changes nothing", fs.readFileSync(settingsFile, "utf8") === afterFirst && backups.length === 1, "settings identical, one backup");
+  check("backup equals the original", backups.length === 1 && fs.readFileSync(path.join(path.dirname(settingsFile), backups[0]), "utf8") === seedText, "byte for byte");
+
+  // Dry run on a fresh directory writes nothing.
+  const fresh = temp();
+  const dry = install(fresh, "--dry-run");
+  check("--dry-run writes nothing", dry.status === 0 && fs.readdirSync(fresh).length === 0 && dry.stdout.includes("settings.json"), "directory still empty, plan printed");
+
+  // A real run with no settings file creates one without the _comment.
+  const created = install(fresh);
+  const createdSettings = JSON.parse(fs.readFileSync(path.join(fresh, ".claude", "settings.json"), "utf8"));
+  check("creates settings when none exists", created.status === 0 && !("_comment" in createdSettings) && HOOKS.every((n) => JSON.stringify(createdSettings.hooks).includes(n)), "hooks only, no _comment");
+
+  // Existing files are never overwritten.
+  const edited = path.join(fresh, ".claude", "hooks", "notify-done.mjs");
+  fs.writeFileSync(edited, "// mine\n");
+  const again = install(fresh);
+  check("existing file not overwritten", again.status === 0 && fs.readFileSync(edited, "utf8") === "// mine\n" && again.stdout.includes("skip"), "edited hook kept, listed as skipped");
+
+  // Invalid JSON: stop, change nothing.
+  const broken = temp();
+  const brokenFile = path.join(broken, ".claude", "settings.json");
+  fs.mkdirSync(path.dirname(brokenFile));
+  fs.writeFileSync(brokenFile, "{ not json");
+  const bad = install(broken);
+  check("invalid settings.json", bad.status !== 0 && fs.readFileSync(brokenFile, "utf8") === "{ not json" && fs.readdirSync(path.dirname(brokenFile)).length === 1, "non-zero exit, nothing written");
+
+  // Bad usage.
+  check("bad usage", install().status !== 0 && install(path.join(project, "nope")).status !== 0, "no args, missing dir: non-zero");
+} finally {
+  for (const dir of temps) fs.rmSync(dir, { recursive: true, force: true });
+}
+
+// --- plugin manifests --------------------------------------------------------
+const readJson = (file) => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
+  } catch {
+    return null;
+  }
+};
+for (const file of ["hooks/hooks.json", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json"]) {
+  report(readJson(file) !== null, "JSON", file, "parses");
+}
+
+const scripts = Object.values(readJson("hooks/hooks.json")?.hooks ?? {})
+  .flat()
+  .flatMap((group) => group.hooks.flatMap((h) => h.args ?? []));
+report(
+  scripts.length === HOOKS.length && scripts.every((a) => fs.existsSync(a.replace("${CLAUDE_PLUGIN_ROOT}", root))),
+  "JSON",
+  "hooks/hooks.json scripts",
+  "every referenced script exists",
+);
+
+console.log(failed === 0 ? `\nALL ${count} CASES PASS` : `\n${failed} of ${count} FAILED`);
 process.exit(failed ? 1 : 0);
