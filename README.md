@@ -1,8 +1,16 @@
+![Terminal card: Claude Code ran git reset --hard, a block-dangerous hook blocked it, and the edits were kept. Headline: Guardrails for Claude Code. 5 hooks, 1 review agent, 1 ship gate, 3 skills. MIT, free.](assets/hero.png)
+
 # sixblocks-dev-kit
+
+[![test](https://github.com/moehersi/sixblocks-dev-kit/actions/workflows/test.yml/badge.svg)](https://github.com/moehersi/sixblocks-dev-kit/actions/workflows/test.yml)
 
 A small, opinionated Claude Code kit: one agent, three skills, one command, and
 five hooks (plus the helper they share). MIT licensed. Install it as a plugin,
 with one script, or through Agensi.
+
+![Animated terminal: git reset --hard is typed, the block-dangerous hook refuses it with a reason and a safer alternative, Claude reports that nothing changed, then the no-secrets hook refuses to write a real API key.](assets/demo.gif)
+
+*Replays real output from a Claude Code session with the plugin loaded.*
 
 These are not demo files. They are the actual tooling that shipped
 [The Six Blocks](https://sixblocks.vercel.app) — **197 lessons, 412 static
@@ -76,8 +84,8 @@ To build the Agensi zip:
 git archive --format=zip -o sixblocks-dev-kit.zip HEAD
 ```
 
-`SKILL.md` lands at the zip root, and `.github/` is left out
-(`.gitattributes`). It only contains committed files.
+`SKILL.md` lands at the zip root, and `.github/`, `assets/` and
+`.claude-plugin/` are left out (`.gitattributes`), so the zip is text only. It only contains committed files.
 
 ## What's in it
 
