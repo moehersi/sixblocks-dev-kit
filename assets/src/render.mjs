@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SB = process.env.SB || 'C:/Users/MAXNET/Desktop/CLAUDE CODE FULL COURSE/sixblocks';
+const SB = process.env.SB || path.join(KIT, '../sixblocks');
 const PLAYWRIGHT = process.env.PLAYWRIGHT || path.join(SB, 'node_modules/playwright');
 const SHARP = process.env.SHARP || path.join(SB, 'node_modules/sharp');
 const ANTON = process.env.ANTON || path.join(SB, 'assets/Anton-Regular.ttf');

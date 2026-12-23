@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 — 2026-12-23
+
+- Free and MIT licensed, as before. The install steps no longer mention Agensi, where the kit was never listed.
+- Fix: `node test-hooks.mjs` reported 2 failures when run from a downloaded zip, because the plugin manifests were left out of it. They are now included.
+- README: a way to try the kit for one session with `claude --plugin-dir`.
+
 ## 1.0.0 — 2026-12-08
 
 Hook hardening (PR #1):

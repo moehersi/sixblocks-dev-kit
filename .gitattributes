@@ -1,4 +1,4 @@
 * text=auto eol=lf
 .github export-ignore
 assets export-ignore
-.claude-plugin export-ignore
+.claude-plugin/icon.png export-ignore

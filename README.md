@@ -5,8 +5,8 @@
 [![test](https://github.com/moehersi/sixblocks-dev-kit/actions/workflows/test.yml/badge.svg)](https://github.com/moehersi/sixblocks-dev-kit/actions/workflows/test.yml)
 
 A small, opinionated Claude Code kit: one agent, three skills, one command, and
-five hooks (plus the helper they share). MIT licensed. Install it as a plugin,
-with one script, or through Agensi.
+five hooks (plus the helper they share). Free and MIT licensed. Install it as a
+plugin, with one script, or by asking your agent.
 
 ![Animated terminal: git reset --hard is typed, the block-dangerous hook refuses it with a reason and a safer alternative, Claude reports that nothing changed, then the no-secrets hook refuses to write a real API key.](assets/demo.gif)
 
@@ -72,20 +72,22 @@ after Claude `cd`s into a subfolder. One entry looks like this:
 }
 ```
 
-### 3. Agensi or skills.sh
+### 3. Ask your agent
 
 The `SKILL.md` at the repo root is an installer skill. It tells the agent to
-show you each hook and get a yes before installing, then uses route 1 or 2. It
-works with `npx skills add moehersi/sixblocks-dev-kit` too.
+show you each hook and get a yes before installing, then uses route 1 or 2. Add
+it with `npx skills add moehersi/sixblocks-dev-kit`, or clone this repo and say
+"install sixblocks-dev-kit in this project".
 
-To build the Agensi zip:
+### Try it for one session first
+
+From a clone or an unzipped download, load the kit without installing it:
 
 ```
-git archive --format=zip -o sixblocks-dev-kit.zip HEAD
+claude --plugin-dir /path/to/sixblocks-dev-kit
 ```
 
-`SKILL.md` lands at the zip root, and `.github/`, `assets/` and
-`.claude-plugin/` are left out (`.gitattributes`), so the zip is text only. It only contains committed files.
+Nothing is copied; the hooks are gone when the session ends.
 
 ## What's in it
 
