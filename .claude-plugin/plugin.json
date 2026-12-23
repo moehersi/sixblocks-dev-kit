@@ -1,6 +1,6 @@
 {
   "name": "sixblocks-dev-kit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Five guardrail hooks, a UI review agent, a verify-then-commit command, and three writing and verification skills, extracted from a real project.",
   "author": { "name": "Mohamed Ahmed", "url": "https://github.com/moehersi" },
   "homepage": "https://sixblocks.vercel.app",
